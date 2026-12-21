@@ -1,0 +1,327 @@
+import { Slider, ComboBox } from "std-widgets.slint";
+import { Theme, Icon, Icons, IconButton, Toggle, TextButton } from "theme.slint";
+import { AppState, InternalPage } from "state.slint";
+
+/// A settings row: label and explanation on the left, its control on the right.
+component SettingRow inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    min-height: 56px;
+    HorizontalLayout {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 24px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.title; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+            if root.detail != "": Text { text: root.detail; font-size: 12px; color: Theme.text-2; wrap: word-wrap; }
+        }
+        HorizontalLayout {
+            alignment: end;
+            @children
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.separator.with-alpha(0.5); }
+}
+
+component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> selected;
+    callback changed-to(int);
+    height: 30px;
+    width: root.options.length * 72px + 4px;
+    border-radius: 8px;
+    background: Theme.field;
+    accessible-role: AccessibleRole.tab-list;
+    for o[i] in root.options: Rectangle {
+        x: 2px + i * 72px;
+        y: 2px;
+        width: 72px;
+        height: parent.height - 4px;
+        border-radius: 6px;
+        background: i == root.selected ? Theme.raised : transparent;
+        drop-shadow-blur: i == root.selected ? 3px : 0px;
+        drop-shadow-color: #00000026;
+        animate background { duration: Theme.fast; }
+        accessible-role: AccessibleRole.tab;
+        accessible-label: o;
+        accessible-item-selected: i == root.selected;
+        accessible-action-default => { root.selected = i; root.changed-to(i); }
+        Text {
+            text: o;
+            font-size: 12px;
+            font-weight: i == root.selected ? 600 : 400;
+            color: i == root.selected ? Theme.text : Theme.text-2;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.selected = i; root.changed-to(i); }
+        }
+    }
+}
+
+component NumberSlider inherits HorizontalLayout {
+    in-out property <float> value;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <string> unit;
+    in property <string> label;
+    callback committed();
+    spacing: 12px;
+    Slider {
+        width: 180px;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value <=> root.value;
+        step: 1;
+        accessible-label: root.label;
+        changed(v) => { root.value = Math.round(v); }
+        released => { root.committed(); }
+    }
+    Text {
+        width: 64px;
+        text: Math.round(root.value) + root.unit;
+        font-size: 13px;
+        color: Theme.text-2;
+        vertical-alignment: center;
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    background: Theme.card;
+    property <int> section: 0;
+    property <[string]> sections: ["General", "Appearance", "Tabs and workspaces", "Privacy and security", "Advanced"];
+
+    HorizontalLayout {
+        // Section list
+        Rectangle {
+            width: 220px;
+            background: Theme.ground.with-alpha(0.35);
+            VerticalLayout {
+                padding: 16px;
+                padding-top: 22px;
+                spacing: 2px;
+                alignment: start;
+                Text {
+                    text: "Settings";
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                Rectangle { height: 14px; }
+                for s[i] in root.sections: Rectangle {
+                    height: 34px;
+                    border-radius: 8px;
+                    background: i == root.section ? Theme.accent.with-alpha(Theme.dark ? 0.24 : 0.14) : nav-touch.has-hover ? Theme.hover : transparent;
+                    accessible-role: AccessibleRole.tab;
+                    accessible-label: s;
+                    accessible-item-selected: i == root.section;
+                    accessible-action-default => { root.section = i; }
+                    Text {
+                        x: 12px;
+                        text: s;
+                        font-size: 13px;
+                        font-weight: i == root.section ? 600 : 400;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                    nav-touch := TouchArea { mouse-cursor: pointer; clicked => { root.section = i; } }
+                }
+            }
+        }
+
+        Flickable {
+            horizontal-stretch: 1;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                padding: 32px;
+                padding-top: 26px;
+                spacing: 0px;
+                alignment: start;
+
+                HorizontalLayout {
+                    Text {
+                        text: root.sections[root.section];
+                        font-size: 20px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        horizontal-stretch: 1;
+                    }
+                    IconButton {
+                        icon: Icons.close;
+                        label: "Close settings";
+                        clicked => { AppState.open-internal(InternalPage.none); }
+                    }
+                }
+                Rectangle { height: 12px; }
+
+                if root.section == 0: VerticalLayout {
+                    SettingRow {
+                        title: "On startup";
+                        detail: "Restored tabs load when you open them, so startup stays fast.";
+                        Segmented {
+                            options: ["Restore", "New tab"];
+                            selected: AppState.restore-session ? 0 : 1;
+                            changed-to(i) => { AppState.restore-session = i == 0; AppState.settings-changed(); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Search engine";
+                        detail: "Used for anything typed in the address bar that isn't an address.";
+                        ComboBox {
+                            width: 180px;
+                            model: AppState.search-engines;
+                            current-index <=> AppState.search-engine;
+                            selected => { AppState.settings-changed(); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Default browser";
+                        detail: "Velocity can't register itself as the Windows default browser yet.";
+                        Text { text: "Not available"; font-size: 13px; color: Theme.text-3; vertical-alignment: center; }
+                    }
+                }
+
+                if root.section == 1: VerticalLayout {
+                    SettingRow {
+                        title: "Theme";
+                        detail: "System follows the Windows app mode.";
+                        Segmented {
+                            options: ["Dark", "Light", "System"];
+                            selected: AppState.theme-mode;
+                            changed-to(i) => { AppState.theme-mode = i; AppState.settings-changed(); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Compact sidebar";
+                        detail: "Show only site icons in a narrow rail.";
+                        Toggle {
+                            label: "Compact sidebar";
+                            checked: AppState.compact-sidebar;
+                            toggled(v) => { AppState.compact-sidebar = v; AppState.settings-changed(); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Tab height";
+                        NumberSlider {
+                            label: "Tab height";
+                            minimum: 28;
+                            maximum: 44;
+                            unit: " px";
+                            value <=> AppState.tab-height;
+                            committed => { AppState.settings-changed(); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Page margin";
+                        detail: "Space around the page. 0 runs it edge to edge.";
+                        NumberSlider {
+                            label: "Page margin";
+                            minimum: 0;
+                            maximum: 10;
+                            unit: " px";
+                            value <=> AppState.page-margin;
+                            committed => { AppState.settings-changed(); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Reduce motion";
+                        detail: "Turn off interface animations.";
+                        Toggle {
+                            label: "Reduce motion";
+                            checked: Theme.reduce-motion;
+                            toggled(v) => { Theme.reduce-motion = v; AppState.settings-changed(); }
+                        }
+                    }
+                }
+
+                if root.section == 2: VerticalLayout {
+                    SettingRow {
+                        title: "Unload inactive tabs";
+                        detail: "Background tabs idle this long release their memory and reload when opened. Tabs playing media keep running. 0 turns this off.";
+                        NumberSlider {
+                            label: "Unload inactive tabs after minutes";
+                            minimum: 0;
+                            maximum: 240;
+                            unit: " min";
+                            value <=> AppState.discard-minutes;
+                            committed => { AppState.settings-changed(); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Workspaces";
+                        detail: "Right-click a workspace in the sidebar dock to rename, recolour or delete it. Alt+1 to Alt+9 switch between them; Ctrl+1 to Ctrl+9 pick a tab.";
+                    }
+                }
+
+                if root.section == 3: VerticalLayout {
+                    SettingRow {
+                        title: "Block trackers and ads";
+                        detail: "Not active yet. Servo 0.7 lets a browser intercept requests, and Velocity's blocker built on that is still to come. The setting is saved for then.";
+                        Toggle {
+                            label: "Block trackers and ads";
+                            checked: AppState.block-trackers;
+                            toggled(v) => { AppState.block-trackers = v; AppState.settings-changed(); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Keep history for";
+                        detail: "Older visits are deleted at startup.";
+                        NumberSlider {
+                            label: "Keep history for days";
+                            minimum: 1;
+                            maximum: 365;
+                            unit: " days";
+                            value <=> AppState.history-days;
+                            committed => { AppState.settings-changed(); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Clear browsing history";
+                        detail: "Cookies and site storage are kept; clear them by deleting the profile's site-data folder.";
+                        TextButton {
+                            text: "Clear history";
+                            danger: true;
+                            clicked => { AppState.history-clear-range(3); }
+                        }
+                    }
+                    SettingRow {
+                        title: "Site permissions";
+                        detail: "Camera, microphone, location and notifications are denied for every site until Velocity can ask you about each one.";
+                    }
+                }
+
+                if root.section == 4: VerticalLayout {
+                    SettingRow {
+                        title: "Version";
+                        Text { text: AppState.app-version; font-size: 13px; color: Theme.text-2; vertical-alignment: center; }
+                    }
+                    SettingRow {
+                        title: "Web engine";
+                        Text { text: AppState.engine-version; font-size: 13px; color: Theme.text-2; vertical-alignment: center; }
+                    }
+                    SettingRow {
+                        title: "Rendering";
+                        detail: "How page frames reach the window.";
+                        Text { text: AppState.render-path; font-size: 13px; color: Theme.text-2; vertical-alignment: center; wrap: word-wrap; max-width: 280px; }
+                    }
+                    SettingRow {
+                        title: "Memory";
+                        detail: "Working set of the Velocity process.";
+                        Text { text: AppState.memory-usage; font-size: 13px; color: Theme.text-2; vertical-alignment: center; }
+                    }
+                    SettingRow {
+                        title: "Data folder";
+                        detail: AppState.data-folder;
+                        TextButton {
+                            text: "Open";
+                            clicked => { AppState.open-data-folder(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

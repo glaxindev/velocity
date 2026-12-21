@@ -1,0 +1,189 @@
+// What the Rust side shows and what the interface asks it to do.
+
+export struct TabData {
+    id: string,
+    title: string,
+    host: string,
+    url: string,
+    favicon: image,
+    has-favicon: bool,
+    letter: string,
+    loading: bool,
+    active: bool,
+    pinned: bool,
+    audible: bool,
+    muted: bool,
+    discarded: bool,
+}
+
+export struct SpaceData {
+    id: string,
+    name: string,
+    icon: string,
+    accent: color,
+    active: bool,
+}
+
+export struct CommandItem {
+    /// "tab", "history", "bookmark", "search", "url", "action"
+    kind: string,
+    title: string,
+    subtitle: string,
+    letter: string,
+    favicon: image,
+    has-favicon: bool,
+}
+
+export struct HistoryRow {
+    id: int,
+    title: string,
+    url: string,
+    host: string,
+    letter: string,
+    time: string,
+    /// Non-empty on the first row of each day: "Today", "Yesterday", a date.
+    day: string,
+}
+
+export struct BookmarkRow {
+    id: int,
+    title: string,
+    url: string,
+    host: string,
+    letter: string,
+    depth: int,
+    is-folder: bool,
+}
+
+export struct SiteTile {
+    title: string,
+    url: string,
+    host: string,
+    letter: string,
+}
+
+export enum InternalPage { none, settings, library }
+export enum SidebarMode { expanded, compact, hidden }
+
+export global AppState {
+    // Workspaces
+    in property <[SpaceData]> spaces;
+    in property <string> space-name;
+    in property <string> space-icon;
+
+    // Tabs of the active workspace
+    in property <[TabData]> favorites;
+    in property <[TabData]> pinned;
+    in property <[TabData]> tabs;
+    in property <[TabData]> recently-closed;
+    in-out property <int> drop-index: -1;
+    in-out property <bool> drop-pinned;
+
+    // The active page
+    in property <string> url-host;
+    in property <string> url-full;
+    in property <bool> url-secure;
+    in property <bool> url-internal;
+    in property <string> page-title;
+    in property <bool> can-go-back;
+    in property <bool> can-go-forward;
+    in property <bool> loading;
+    in property <bool> new-tab-page: true;
+    in property <bool> bookmarked;
+    in property <string> status-text;
+    in-out property <InternalPage> internal-page: InternalPage.none;
+
+    // Layout
+    in-out property <SidebarMode> sidebar-mode: SidebarMode.expanded;
+    in-out property <length> sidebar-width: 280px;
+
+    // Command bar
+    in-out property <bool> command-open;
+    in-out property <bool> command-edits-url;
+    in-out property <string> command-text;
+    in property <[CommandItem]> command-items;
+    in-out property <int> command-selected;
+
+    // New tab page
+    in property <[SiteTile]> top-sites;
+
+    // Library
+    in property <[HistoryRow]> history;
+    in property <[BookmarkRow]> bookmarks;
+    in-out property <int> library-section: 0;
+
+    // Settings
+    in-out property <int> theme-mode: 0; // 0 dark, 1 light, 2 system
+    in property <[string]> search-engines;
+    in-out property <int> search-engine: 0;
+    in-out property <bool> restore-session: true;
+    in-out property <bool> block-trackers: true;
+    in-out property <bool> compact-sidebar: false;
+    in-out property <float> history-days: 90;
+    in-out property <float> discard-minutes: 30;
+    in-out property <float> tab-height: 40;
+    in-out property <float> page-margin: 8;
+    in property <string> data-folder;
+    in property <string> engine-version;
+    in property <string> app-version;
+    in property <string> render-path;
+    in property <string> memory-usage;
+
+    // Transient message at the bottom of the window
+    in property <string> toast;
+
+    // Tabs
+    callback new-tab();
+    callback select-tab(string);
+    callback close-tab(string);
+    callback tab-action(string, string);
+    callback move-tab(string, int);
+    callback restore-closed(int);
+
+    // Workspaces
+    callback select-space(string);
+    callback create-space(string, string, color);
+    callback update-space(string, string, string, color);
+    callback delete-space(string);
+    callback cycle-space(int);
+
+    // Navigation
+    callback navigate(string);
+    callback go-back();
+    callback go-forward();
+    callback reload();
+    callback stop();
+    callback toggle-bookmark();
+    callback open-internal(InternalPage);
+
+    // Command bar
+    callback command-changed(string);
+    callback command-activate(int);
+
+    // Keyboard shortcuts (names in docs/shortcuts.md)
+    callback shortcut(string);
+
+    // Library
+    callback history-search(string);
+    callback history-delete(int);
+    callback history-clear-range(int); // 0 hour, 1 day, 2 week, 3 all
+    callback bookmark-delete(int);
+    callback bookmark-open(string);
+    callback export-bookmarks();
+
+    // Settings
+    callback settings-changed();
+    callback open-data-folder();
+}
+
+/// Bridge to the web engine's viewport.
+export global WebviewLogic {
+    in property <image> web-content;
+    in property <bool> engine-available;
+    in property <string> engine-message;
+    callback resize(physical-length, physical-length);
+    callback pointer(PointerEvent, physical-length, physical-length);
+    callback scroll(physical-length, physical-length, length, length);
+    callback key-event(KeyEvent, bool);
+    callback focus-changed(bool);
+}

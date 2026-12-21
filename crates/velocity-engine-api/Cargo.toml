@@ -1,0 +1,11 @@
+[package]
+name = "velocity-engine-api"
+description = "Engine-neutral commands and events between the Velocity browser core and a web engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+velocity-core.workspace = true
+url.workspace = true

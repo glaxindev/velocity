@@ -1,0 +1,147 @@
+import { Theme, Icon, Icons, SiteIcon } from "theme.slint";
+import { AppState, CommandItem } from "state.slint";
+
+/// The command bar (reference: Cra's/Arc's command bar): one field for URLs,
+/// searches, open tabs, history and bookmarks. Up/Down move, Enter opens,
+/// Escape closes.
+export component CommandBar inherits Rectangle {
+    callback close();
+
+    property <length> row-height: 44px;
+    property <int> shown: Math.min(AppState.command-items.length, 8);
+
+    height: field-row.height + (root.shown > 0 ? root.shown * root.row-height + 14px : 0px);
+    border-radius: 14px;
+    background: Theme.raised;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    drop-shadow-blur: 40px;
+    drop-shadow-offset-y: 12px;
+    drop-shadow-color: Theme.shadow;
+    clip: true;
+    accessible-role: AccessibleRole.combobox;
+    accessible-label: "Search or enter address";
+
+    public function focus-input() {
+        input.focus();
+        input.select-all();
+    }
+
+    field-row := Rectangle {
+        y: 0;
+        height: 56px;
+        HorizontalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            spacing: 12px;
+            Icon {
+                y: (parent.height - self.height) / 2;
+                d: AppState.command-edits-url ? Icons.globe : Icons.search;
+                size: 18px;
+                tint: Theme.text-3;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                if input.text == "": Text {
+                    width: 100%;
+                    text: AppState.command-edits-url ? "Edit address" : "Search, enter address, or find a tab";
+                    font-size: 16px;
+                    color: Theme.text-3;
+                    vertical-alignment: center;
+                }
+                input := TextInput {
+                    width: 100%;
+                    height: 100%;
+                    text <=> AppState.command-text;
+                    font-size: 16px;
+                    color: Theme.text;
+                    selection-background-color: Theme.accent.with-alpha(0.45);
+                    selection-foreground-color: Theme.text;
+                    vertical-alignment: center;
+                    single-line: true;
+                    accessible-role: AccessibleRole.text-input;
+                    accessible-label: "Search or enter address";
+                    edited => {
+                        AppState.command-selected = 0;
+                        AppState.command-changed(self.text);
+                    }
+                    accepted => { AppState.command-activate(AppState.command-selected); }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape {
+                            root.close();
+                            return accept;
+                        }
+                        if event.text == Key.DownArrow {
+                            AppState.command-selected = Math.min(AppState.command-selected + 1, root.shown - 1);
+                            return accept;
+                        }
+                        if event.text == Key.UpArrow {
+                            AppState.command-selected = Math.max(AppState.command-selected - 1, 0);
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+        }
+    }
+
+    if root.shown > 0: Rectangle {
+        y: field-row.height;
+        height: 1px;
+        background: Theme.separator.with-alpha(0.7);
+    }
+
+    for item[i] in AppState.command-items: Rectangle {
+        visible: i < root.shown;
+        x: 8px;
+        y: field-row.height + 7px + i * root.row-height;
+        width: parent.width - 16px;
+        height: root.row-height;
+        border-radius: 9px;
+        background: i == AppState.command-selected ? Theme.accent.with-alpha(Theme.dark ? 0.26 : 0.14)
+            : row-touch.has-hover ? Theme.hover : transparent;
+        accessible-role: AccessibleRole.list-item;
+        accessible-label: item.title + ", " + item.subtitle;
+        accessible-item-selected: i == AppState.command-selected;
+        accessible-action-default => { AppState.command-activate(i); }
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 12px;
+            Rectangle {
+                width: 20px;
+                if item.kind == "search": Icon { d: Icons.search; tint: Theme.text-2; }
+                if item.kind == "url": Icon { d: Icons.globe; tint: Theme.text-2; }
+                if item.kind == "action": Icon { d: Icons.chevron-right; tint: Theme.text-2; }
+                if item.kind == "history": Icon { d: Icons.clock; tint: Theme.text-2; }
+                if item.kind == "bookmark": Icon { d: Icons.star; tint: Theme.text-2; }
+                if item.kind == "tab": SiteIcon {
+                    favicon: item.favicon;
+                    has-favicon: item.has-favicon;
+                    letter: item.letter;
+                }
+            }
+            Text {
+                text: item.title;
+                font-size: 14px;
+                color: Theme.text;
+                overflow: elide;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: item.subtitle;
+                font-size: 12px;
+                color: i == AppState.command-selected ? Theme.text-2 : Theme.text-3;
+                overflow: elide;
+                vertical-alignment: center;
+                max-width: 220px;
+            }
+        }
+        row-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { AppState.command-activate(i); }
+        }
+    }
+}

@@ -1,0 +1,253 @@
+import { Theme, Metrics, Icon, Icons, IconButton, LetterMark, SiteIcon, TextButton } from "theme.slint";
+import { AppState, WebviewLogic, SiteTile, TabData } from "state.slint";
+
+/// Where Servo's frames appear. Input inside it goes to the page; browser
+/// shortcuts are caught earlier by the window's capture handler.
+export component WebViewport inherits Rectangle {
+    background: Theme.card;
+    clip: true;
+
+    changed width => { WebviewLogic.resize(root.width, root.height); }
+    changed height => { WebviewLogic.resize(root.width, root.height); }
+    init => { WebviewLogic.resize(root.width, root.height); }
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            WebviewLogic.key-event(event, true);
+            accept
+        }
+        key-released(event) => {
+            WebviewLogic.key-event(event, false);
+            accept
+        }
+        focus-changed-event => { WebviewLogic.focus-changed(self.has-focus); }
+
+        TouchArea {
+            Image {
+                source: WebviewLogic.web-content;
+                width: 100%;
+                height: 100%;
+                image-fit: fill;
+            }
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down { scope.focus(); }
+                WebviewLogic.pointer(event, self.mouse-x, self.mouse-y);
+            }
+            scroll-event(event) => {
+                WebviewLogic.scroll(self.mouse-x, self.mouse-y, event.delta-x, event.delta-y);
+                accept
+            }
+        }
+    }
+
+    if !WebviewLogic.engine-available: Rectangle {
+        background: Theme.card;
+        VerticalLayout {
+            alignment: center;
+            spacing: 8px;
+            Text {
+                text: "Web engine unavailable";
+                font-size: 18px;
+                font-weight: 600;
+                color: Theme.text;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: WebviewLogic.engine-message;
+                font-size: 13px;
+                color: Theme.text-2;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    // Link status in the lower-left corner, like every browser.
+    if AppState.status-text != "": Rectangle {
+        x: 8px;
+        y: parent.height - self.height - 8px;
+        height: 24px;
+        width: Math.min(status.preferred-width + 20px, parent.width * 0.6);
+        border-radius: 6px;
+        background: Theme.raised;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: Theme.shadow;
+        status := Text {
+            x: 10px;
+            width: parent.width - 20px;
+            text: AppState.status-text;
+            font-size: 12px;
+            color: Theme.text-2;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+component SiteShortcut inherits Rectangle {
+    in property <SiteTile> site;
+    width: 96px;
+    height: 84px;
+    border-radius: 14px;
+    background: touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fast; }
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.site.title;
+    accessible-action-default => { AppState.navigate(root.site.url); }
+    VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        Rectangle {
+            height: 40px;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 12px;
+                background: Theme.field;
+                LetterMark { letter: root.site.letter; size: 22px; }
+            }
+        }
+        Text {
+            text: root.site.host;
+            font-size: 12px;
+            color: Theme.text-2;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { AppState.navigate(root.site.url); }
+    }
+}
+
+/// Velocity's New Tab page: local, works offline. Search first, then the places
+/// this workspace goes most, then what was just closed.
+export component NewTabPage inherits Rectangle {
+    background: Theme.card;
+    property <length> column: Math.min(600px, root.width - 64px);
+
+    Flickable {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        content-height: Math.max(root.height, content.preferred-height);
+        content := VerticalLayout {
+            alignment: start;
+            padding-top: Math.max(48px, root.height * 0.2);
+            padding-bottom: 48px;
+            spacing: 28px;
+
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    width: root.column;
+                    spacing: 14px;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        Text {
+                            text: AppState.space-icon; font-family: Theme.symbol-font;
+                            font-size: 15px;
+                            color: Theme.accent.brighter(Theme.dark ? 0.35 : 0);
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: AppState.space-name;
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: Theme.text-2;
+                            vertical-alignment: center;
+                        }
+                    }
+                    // The search field opens the command bar, which owns typing.
+                    search := Rectangle {
+                        height: 52px;
+                        border-radius: 14px;
+                        background: search-touch.has-hover ? Theme.pill-hover : Theme.field;
+                        border-width: 1px;
+                        border-color: Theme.separator;
+                        animate background { duration: Theme.fast; }
+                        accessible-role: AccessibleRole.button;
+                        accessible-label: "Search or enter address";
+                        accessible-action-default => { AppState.shortcut("focus-address"); }
+                        HorizontalLayout {
+                            padding-left: 18px;
+                            spacing: 12px;
+                            Icon { y: (parent.height - self.height) / 2; d: Icons.search; size: 18px; tint: Theme.text-3; }
+                            Text {
+                                text: "Search or enter address";
+                                font-size: 15px;
+                                color: Theme.text-3;
+                                vertical-alignment: center;
+                            }
+                        }
+                        search-touch := TouchArea {
+                            mouse-cursor: text;
+                            clicked => { AppState.shortcut("focus-address"); }
+                        }
+                    }
+                }
+            }
+
+            if AppState.top-sites.length > 0: HorizontalLayout {
+                alignment: center;
+                spacing: 4px;
+                for site in AppState.top-sites: SiteShortcut { site: site; }
+            }
+
+            if AppState.recently-closed.length > 0: HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    width: root.column;
+                    spacing: 2px;
+                    Text {
+                        text: "Recently closed";
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: Theme.text-2;
+                    }
+                    Rectangle { height: 6px; }
+                    for tab[i] in AppState.recently-closed: Rectangle {
+                        height: 34px;
+                        border-radius: 8px;
+                        background: row-touch.has-hover ? Theme.hover : transparent;
+                        accessible-role: AccessibleRole.button;
+                        accessible-label: "Reopen " + tab.title;
+                        accessible-action-default => { AppState.restore-closed(i); }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 10px;
+                            SiteIcon {
+                                y: (parent.height - self.height) / 2;
+                                favicon: tab.favicon;
+                                has-favicon: tab.has-favicon;
+                                letter: tab.letter;
+                            }
+                            Text {
+                                text: tab.title;
+                                font-size: 13px;
+                                color: Theme.text;
+                                overflow: elide;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: tab.host;
+                                font-size: 12px;
+                                color: Theme.text-3;
+                                vertical-alignment: center;
+                            }
+                        }
+                        row-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { AppState.restore-closed(i); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

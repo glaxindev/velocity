@@ -1,0 +1,482 @@
+import { Palette, LineEdit } from "std-widgets.slint";
+import { Theme, Metrics, Icon, Icons, IconButton, TextButton, WindowChrome } from "theme.slint";
+import { AppState, WebviewLogic, InternalPage, SidebarMode, TabData, SpaceData } from "state.slint";
+import { Sidebar } from "sidebar.slint";
+import { Toolbar } from "toolbar.slint";
+import { WebViewport, NewTabPage } from "pages.slint";
+import { CommandBar } from "command_bar.slint";
+import { SettingsPage } from "settings.slint";
+import { LibraryPage } from "library.slint";
+
+export { AppState, WebviewLogic, Theme, Metrics, InternalPage, SidebarMode, WindowChrome }
+
+component MenuItem inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <string> shortcut;
+    in property <bool> danger;
+    callback clicked;
+    height: 32px;
+    border-radius: 6px;
+    background: touch.has-hover ? (root.danger ? Theme.danger.with-alpha(0.16) : Theme.hover) : transparent;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        Icon { y: (parent.height - self.height) / 2; d: root.icon; size: 18px; tint: root.danger ? Theme.danger : Theme.text-2; }
+        Text {
+            text: root.text;
+            font-size: 13px;
+            color: root.danger ? Theme.danger : Theme.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if root.shortcut != "": Text {
+            text: root.shortcut;
+            font-size: 12px;
+            color: Theme.text-3;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+component MenuSeparator inherits Rectangle {
+    height: 9px;
+    Rectangle { height: 1px; x: 8px; width: parent.width - 16px; background: Theme.separator; }
+}
+
+component MenuSurface inherits Rectangle {
+    border-radius: 10px;
+    background: Theme.raised;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: Theme.shadow;
+}
+
+/// Create or edit a workspace: name, glyph and colour.
+component SpaceDialog inherits Rectangle {
+    in-out property <string> space-id;
+    in-out property <string> name;
+    in-out property <string> glyph;
+    in-out property <color> accent;
+    callback dismiss();
+
+    property <[string]> glyphs: ["✦", "⌘", "◎", "▲", "●", "◆", "☀", "☾", "♫", "✎", "⚑", "❖"];
+    property <[color]> swatches: [#509BFF, #F29BBB, #A6729D, #F25E6B, #FF8558, #F8D558, #34E895, #6CBAD9, #666789];
+
+    width: 380px;
+    height: body.preferred-height;
+    border-radius: 14px;
+    background: Theme.raised;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    drop-shadow-blur: 40px;
+    drop-shadow-offset-y: 12px;
+    drop-shadow-color: Theme.shadow;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: root.space-id == "" ? "New workspace" : "Edit workspace";
+
+    body := VerticalLayout {
+        padding: 22px;
+        spacing: 16px;
+        Text {
+            text: root.space-id == "" ? "New workspace" : "Edit workspace";
+            font-size: 17px;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        name-field := LineEdit {
+            text <=> root.name;
+            placeholder-text: "Name";
+            accessible-label: "Workspace name";
+            accepted => { if root.name != "" { root.save(); } }
+        }
+        VerticalLayout {
+            spacing: 8px;
+            Text { text: "Icon"; font-size: 12px; color: Theme.text-2; }
+            HorizontalLayout {
+                spacing: 4px;
+                for g in root.glyphs: Rectangle {
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 7px;
+                    background: g == root.glyph ? root.accent.with-alpha(0.35) : g-touch.has-hover ? Theme.hover : transparent;
+                    accessible-role: AccessibleRole.button;
+                    accessible-label: "Icon " + g;
+                    accessible-item-selected: g == root.glyph;
+                    Text { text: g; font-size: 13px; color: Theme.text; font-family: Theme.symbol-font; }
+                    g-touch := TouchArea { mouse-cursor: pointer; clicked => { root.glyph = g; } }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 8px;
+            Text { text: "Colour"; font-size: 12px; color: Theme.text-2; }
+            HorizontalLayout {
+                spacing: 8px;
+                for c in root.swatches: Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 12px;
+                    background: c;
+                    border-width: c == root.accent ? 2px : 0px;
+                    border-color: Theme.text;
+                    accessible-role: AccessibleRole.button;
+                    accessible-label: "Colour";
+                    accessible-item-selected: c == root.accent;
+                    TouchArea { mouse-cursor: pointer; clicked => { root.accent = c; } }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            if root.space-id != "": TextButton {
+                text: "Delete";
+                danger: true;
+                clicked => { AppState.delete-space(root.space-id); root.dismiss(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            TextButton { text: "Cancel"; clicked => { root.dismiss(); } }
+            TextButton {
+                text: root.space-id == "" ? "Create" : "Save";
+                primary: true;
+                enabled: root.name != "";
+                clicked => { root.save(); }
+            }
+        }
+    }
+
+    function save() {
+        if root.space-id == "" {
+            AppState.create-space(root.name, root.glyph, root.accent);
+        } else {
+            AppState.update-space(root.space-id, root.name, root.glyph, root.accent);
+        }
+        root.dismiss();
+    }
+
+    public function focus-name() { name-field.focus(); }
+}
+
+export component MainWindow inherits Window {
+    title: AppState.page-title == "" ? "Velocity" : AppState.page-title + " – Velocity";
+    no-frame: true;
+    background: @linear-gradient(180deg, Theme.ground-top 0%, Theme.ground-bottom 100%);
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 720px;
+    min-height: 480px;
+    default-font-family: Theme.font;
+    default-font-size: 14px;
+    resize-border-width: root.maximized || root.full-screen ? 0px : 6px;
+
+    callback minimize-window();
+    callback toggle-maximize-window();
+    callback close-window();
+
+    property <bool> sidebar-shown: AppState.sidebar-mode != SidebarMode.hidden && !root.full-screen;
+    property <bool> compact: AppState.compact-sidebar;
+    property <length> margin: root.full-screen ? 0px : Metrics.page-margin;
+
+    // Tab menu state
+    property <string> menu-tab-id;
+    property <bool> menu-tab-pinned;
+    property <bool> space-dialog-open;
+    property <length> tab-menu-x;
+    property <length> tab-menu-y;
+    property <length> space-menu-x;
+    property <length> space-menu-y;
+    property <length> main-menu-x;
+    property <length> main-menu-y;
+
+    init => {
+        Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light;
+    }
+    property <bool> dark: Theme.dark;
+    changed dark => { Palette.color-scheme = self.dark ? ColorScheme.dark : ColorScheme.light; }
+
+    public function show-tab-menu(id: string, pinned: bool, x: length, y: length) {
+        root.menu-tab-id = id;
+        root.menu-tab-pinned = pinned;
+        root.tab-menu-x = Math.min(x, root.width - 230px);
+        root.tab-menu-y = Math.min(y, root.height - 190px);
+        tab-menu.show();
+    }
+
+    pure function is-digit(s: string) -> bool {
+        s == "1" || s == "2" || s == "3" || s == "4" || s == "5" || s == "6" || s == "7" || s == "8" || s == "9"
+    }
+
+    property <SpaceData> menu-space;
+
+    function open-space-dialog(space: SpaceData) {
+        dialog.space-id = space.id;
+        dialog.name = space.name;
+        dialog.glyph = space.id == "" ? "✦" : space.icon;
+        dialog.accent = space.id == "" ? #509BFF : space.accent;
+        root.space-dialog-open = true;
+        dialog.focus-name();
+    }
+
+    key-scope := FocusScope {
+        // Browser shortcuts win over the page and over text fields, so they
+        // work wherever focus is (page input still gets every other key).
+        capture-key-pressed(event) => {
+            if event.modifiers.control && !event.modifiers.alt {
+                if event.text == "l" || event.text == "L" { AppState.shortcut("focus-address"); return accept; }
+                if event.text == "t" || event.text == "T" {
+                    AppState.shortcut(event.modifiers.shift ? "restore-tab" : "new-tab");
+                    return accept;
+                }
+                if event.text == "w" || event.text == "W" { AppState.shortcut("close-tab"); return accept; }
+                if event.text == "n" || event.text == "N" {
+                    AppState.shortcut(event.modifiers.shift ? "private-window" : "new-window");
+                    return accept;
+                }
+                if event.text == "r" || event.text == "R" { AppState.shortcut("reload"); return accept; }
+                if event.text == "d" || event.text == "D" { AppState.shortcut("bookmark"); return accept; }
+                if event.text == "h" || event.text == "H" { AppState.shortcut("history"); return accept; }
+                if event.text == "j" || event.text == "J" { AppState.shortcut("downloads"); return accept; }
+                if event.text == "k" || event.text == "K" { AppState.shortcut("search-tabs"); return accept; }
+                if event.text == "s" || event.text == "S" { AppState.shortcut("toggle-sidebar"); return accept; }
+                if event.text == "," { AppState.shortcut("settings"); return accept; }
+                if event.text == Key.Tab || event.text == Key.Backtab {
+                    AppState.shortcut(event.modifiers.shift || event.text == Key.Backtab ? "prev-tab" : "next-tab");
+                    return accept;
+                }
+                if root.is-digit(event.text) {
+                    AppState.shortcut("tab-" + event.text);
+                    return accept;
+                }
+            }
+            if event.modifiers.alt && !event.modifiers.control {
+                if event.text == Key.LeftArrow { AppState.shortcut("back"); return accept; }
+                if event.text == Key.RightArrow { AppState.shortcut("forward"); return accept; }
+                if root.is-digit(event.text) {
+                    AppState.shortcut("space-" + event.text);
+                    return accept;
+                }
+            }
+            if event.text == Key.F5 { AppState.shortcut("reload"); return accept; }
+            if event.text == Key.F11 { root.full-screen = !root.full-screen; return accept; }
+            if event.text == Key.Escape && AppState.internal-page != InternalPage.none && !AppState.command-open {
+                AppState.open-internal(InternalPage.none);
+                return accept;
+            }
+            reject
+        }
+
+        HorizontalLayout {
+            padding: 0px;
+            spacing: 0px;
+
+            if root.sidebar-shown: Sidebar {
+                width: root.compact ? Metrics.compact-width : AppState.sidebar-width;
+                compact: root.compact;
+                tab-menu(id, pinned, x, y) => { root.show-tab-menu(id, pinned, x, y); }
+                space-menu(space, x, y) => {
+                    root.menu-space = space;
+                    root.space-menu-x = Math.min(x, root.width - 210px);
+                    root.space-menu-y = Math.max(8px, y - 90px);
+                    space-menu.show();
+                }
+                new-space => { root.open-space-dialog({ id: "", name: "", icon: "", accent: #509BFF, active: false }); }
+            }
+
+            // Drag the gap between sidebar and page to resize the sidebar.
+            if root.sidebar-shown && !root.compact: Rectangle {
+                width: 0px;
+                TouchArea {
+                    x: -3px;
+                    width: 6px;
+                    mouse-cursor: ew-resize;
+                    moved => {
+                        if self.pressed {
+                            AppState.sidebar-width = Math.clamp(AppState.sidebar-width + self.mouse-x - self.pressed-x, 200px, 480px);
+                        }
+                    }
+                    pointer-event(event) => {
+                        if event.kind == PointerEventKind.up { AppState.settings-changed(); }
+                    }
+                }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+                card := Rectangle {
+                    x: root.sidebar-shown ? 0px : root.margin;
+                    y: root.margin;
+                    width: parent.width - self.x - root.margin;
+                    height: parent.height - 2 * root.margin;
+                    border-radius: root.maximized || root.full-screen || root.margin == 0 ? 0px : Metrics.card-corner;
+                    background: Theme.card;
+                    drop-shadow-blur: root.margin > 0 ? 10px : 0px;
+                    drop-shadow-offset-y: 1px;
+                    drop-shadow-color: Theme.shadow.with-alpha(0.35);
+                    border-width: 1px;
+                    border-color: Theme.card-border;
+                    clip: true;
+
+                    VerticalLayout {
+                        if !root.full-screen: Toolbar {
+                            corner: card.border-radius;
+                            maximized: root.maximized;
+                            toggle-sidebar => { AppState.shortcut("toggle-sidebar"); }
+                            minimize => { root.minimize-window(); }
+                            toggle-maximize => { root.toggle-maximize-window(); }
+                            close-window => { root.close-window(); }
+                            open-menu(x, y) => {
+                                root.main-menu-x = x - 260px;
+                                root.main-menu-y = y;
+                                main-menu.show();
+                            }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            WebViewport {
+                                visible: !AppState.new-tab-page && AppState.internal-page == InternalPage.none;
+                            }
+                            if AppState.new-tab-page && AppState.internal-page == InternalPage.none: NewTabPage { }
+                            if AppState.internal-page == InternalPage.settings: SettingsPage { }
+                            if AppState.internal-page == InternalPage.library: LibraryPage { }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Command bar over a dimmed window.
+        if AppState.command-open: Rectangle {
+            background: Theme.overlay-scrim;
+            TouchArea { clicked => { AppState.command-open = false; } }
+            bar := CommandBar {
+                width: Math.min(660px, parent.width - 48px);
+                x: (parent.width - self.width) / 2;
+                y: Math.max(48px, parent.height * 0.16);
+                close => { AppState.command-open = false; }
+                init => { self.focus-input(); }
+            }
+        }
+
+        if root.space-dialog-open: Rectangle {
+            background: Theme.overlay-scrim;
+            TouchArea { clicked => { root.space-dialog-open = false; } }
+        }
+        dialog := SpaceDialog {
+            visible: root.space-dialog-open;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2.4;
+            dismiss => { root.space-dialog-open = false; }
+        }
+
+        // Toast
+        if AppState.toast != "": Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 24px;
+            height: 36px;
+            width: toast-text.preferred-width + 32px;
+            border-radius: 10px;
+            background: Theme.dark ? #F2F0F7 : #1D1A26;
+            drop-shadow-blur: 16px;
+            drop-shadow-color: Theme.shadow;
+            accessible-role: AccessibleRole.text;
+            accessible-label: AppState.toast;
+            toast-text := Text {
+                text: AppState.toast;
+                font-size: 13px;
+                color: Theme.dark ? #1D1A26 : #F2F0F7;
+            }
+        }
+    }
+
+    tab-menu := PopupWindow {
+        x: root.tab-menu-x;
+        y: root.tab-menu-y;
+        width: 220px;
+        height: tab-menu-body.preferred-height;
+        MenuSurface {
+            tab-menu-body := VerticalLayout {
+                padding: 5px;
+                MenuItem {
+                    text: root.menu-tab-pinned ? "Unpin tab" : "Pin tab";
+                    icon: Icons.pin;
+                    clicked => { AppState.tab-action(root.menu-tab-id, root.menu-tab-pinned ? "unpin" : "pin"); }
+                }
+                MenuItem {
+                    text: "Duplicate tab";
+                    icon: Icons.duplicate;
+                    clicked => { AppState.tab-action(root.menu-tab-id, "duplicate"); }
+                }
+                MenuItem {
+                    text: "Copy link";
+                    icon: Icons.link;
+                    clicked => { AppState.tab-action(root.menu-tab-id, "copy-link"); }
+                }
+                MenuItem {
+                    text: "Move to next workspace";
+                    icon: Icons.layers;
+                    clicked => { AppState.tab-action(root.menu-tab-id, "move-next-space"); }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    text: "Close tab";
+                    icon: Icons.close;
+                    shortcut: "Ctrl+W";
+                    danger: true;
+                    clicked => { AppState.tab-action(root.menu-tab-id, "close"); }
+                }
+            }
+        }
+    }
+
+    space-menu := PopupWindow {
+        x: root.space-menu-x;
+        y: root.space-menu-y;
+        width: 200px;
+        height: space-menu-body.preferred-height;
+        MenuSurface {
+            space-menu-body := VerticalLayout {
+                padding: 5px;
+                MenuItem {
+                    text: "Edit workspace";
+                    icon: Icons.edit;
+                    clicked => { root.open-space-dialog(root.menu-space); }
+                }
+                MenuItem {
+                    text: "Delete workspace";
+                    icon: Icons.trash;
+                    danger: true;
+                    clicked => { AppState.delete-space(root.menu-space.id); }
+                }
+            }
+        }
+    }
+
+    main-menu := PopupWindow {
+        x: root.main-menu-x;
+        y: root.main-menu-y;
+        width: 260px;
+        height: main-menu-body.preferred-height;
+        MenuSurface {
+            main-menu-body := VerticalLayout {
+                padding: 5px;
+                MenuItem { text: "New tab"; icon: Icons.plus; shortcut: "Ctrl+T"; clicked => { AppState.shortcut("new-tab"); } }
+                MenuItem { text: "New workspace"; icon: Icons.layers; clicked => { root.open-space-dialog({ id: "", name: "", icon: "", accent: #509BFF, active: false }); } }
+                MenuItem { text: "Reopen closed tab"; icon: Icons.restore; shortcut: "Ctrl+Shift+T"; clicked => { AppState.shortcut("restore-tab"); } }
+                MenuSeparator { }
+                MenuItem { text: "History"; icon: Icons.clock; shortcut: "Ctrl+H"; clicked => { AppState.shortcut("history"); } }
+                MenuItem { text: "Bookmarks"; icon: Icons.bookmark; clicked => { AppState.shortcut("bookmarks"); } }
+                MenuItem { text: "Downloads"; icon: Icons.download; shortcut: "Ctrl+J"; clicked => { AppState.shortcut("downloads"); } }
+                MenuSeparator { }
+                MenuItem { text: "Settings"; icon: Icons.sliders; shortcut: "Ctrl+,"; clicked => { AppState.shortcut("settings"); } }
+            }
+        }
+    }
+}
