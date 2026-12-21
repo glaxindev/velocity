@@ -1,0 +1,15 @@
+[package]
+name = "velocity-core"
+description = "Velocity's shared models: profiles, workspaces, tabs, settings and address-bar input"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+url = { workspace = true, features = ["serde"] }
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

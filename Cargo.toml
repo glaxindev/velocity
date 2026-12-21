@@ -1,0 +1,68 @@
+[workspace]
+resolver = "3"
+members = [
+    "apps/desktop",
+    "crates/velocity-core",
+    "crates/velocity-engine-api",
+    "crates/velocity-engine-servo",
+    "crates/velocity-storage",
+    "crates/velocity-tab-manager",
+    "crates/velocity-workspaces",
+    "crates/velocity-platform-windows",
+    "crates/velocity-ui",
+]
+default-members = ["apps/desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+velocity-core = { path = "crates/velocity-core" }
+velocity-engine-api = { path = "crates/velocity-engine-api" }
+velocity-engine-servo = { path = "crates/velocity-engine-servo" }
+velocity-storage = { path = "crates/velocity-storage" }
+velocity-tab-manager = { path = "crates/velocity-tab-manager" }
+velocity-workspaces = { path = "crates/velocity-workspaces" }
+velocity-platform-windows = { path = "crates/velocity-platform-windows" }
+velocity-ui = { path = "crates/velocity-ui" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+url = "2.5.7"
+uuid = { version = "1", features = ["v4", "serde"] }
+rusqlite = { version = "0.38", features = ["bundled"] }
+
+# Servo + Slint are pinned to the combination Slint's upstream Servo example is
+# tested with (slint examples/servo, Dec 2026): servo 0.7.0 and Slint at a git
+# revision before parley 0.12 (mozjs pins icu_capi 2.1.2, servo/mozjs#831).
+servo = "0.7.0"
+surfman = "0.14.0"
+slint = { git = "https://github.com/slint-ui/slint", rev = "5fa335de646b0b0ef22f7dc500810da78354e6df", default-features = false, features = ["std", "compat-1-2", "backend-winit", "unstable-winit-030", "unstable-wgpu-30", "renderer-femtovg-wgpu", "accessibility"] }
+slint-build = { git = "https://github.com/slint-ui/slint", rev = "5fa335de646b0b0ef22f7dc500810da78354e6df" }
+winit = "0.30.12"
+euclid = "0.22.11"
+gleam = "0.15.1"
+glow = "0.17.0"
+image = { version = "0.25.8", default-features = false, features = ["png"] }
+windows = "0.62.2"
+wio = "0.2"
+
+[profile.dev]
+debug = "line-tables-only"
+
+# Servo/SpiderMonkey are unusably slow unoptimised; keep our crates fast to
+# rebuild but optimise dependencies.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 16
+debug = "line-tables-only"

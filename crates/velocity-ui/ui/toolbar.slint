@@ -1,0 +1,194 @@
+import { Theme, Metrics, Icon, Icons, IconButton, DragStrip } from "theme.slint";
+import { AppState, InternalPage, SidebarMode } from "state.slint";
+
+component CaptionButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> is-close;
+    in property <length> corner;
+    callback clicked;
+    width: 46px;
+    border-top-right-radius: root.corner;
+    background: touch.has-hover ? (root.is-close ? #C42B1C : Theme.toolbar-hover) : transparent;
+    animate background { duration: Theme.fast; }
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    Path {
+        commands: root.icon;
+        stroke: touch.has-hover && root.is-close ? white : Theme.toolbar-ink;
+        stroke-width: 1px;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        width: 10px;
+        height: 10px;
+    }
+}
+
+/// The address pill: the host (reference: `crabrowser.app` with a link glyph);
+/// clicking opens the command bar to edit the full URL.
+component AddressPill inherits Rectangle {
+    height: 28px;
+    border-radius: 8px;
+    background: touch.has-hover ? Theme.toolbar-hover : transparent;
+    animate background { duration: Theme.fast; }
+    accessible-role: AccessibleRole.button;
+    accessible-label: "Address: " + AppState.url-full + ". Press to edit (Ctrl+L)";
+    accessible-action-default => { AppState.shortcut("focus-address"); }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 7px;
+        padding-left: 10px;
+        padding-right: 10px;
+        if !AppState.new-tab-page && AppState.internal-page == InternalPage.none: Icon {
+            y: (parent.height - self.height) / 2;
+            d: AppState.url-secure ? Icons.lock : Icons.info;
+            size: 18px;
+            tint: AppState.url-secure ? Theme.toolbar-ink-dim : #F2B65A;
+        }
+        Text {
+            text: AppState.internal-page == InternalPage.settings ? "Settings"
+                : AppState.internal-page == InternalPage.library ? "Library"
+                : AppState.new-tab-page ? "Search or enter address" : AppState.url-host;
+            font-size: 13px;
+            font-weight: 500;
+            color: AppState.new-tab-page && AppState.internal-page == InternalPage.none ? Theme.toolbar-ink-dim : Theme.toolbar-ink;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: text;
+        clicked => { AppState.shortcut("focus-address"); }
+    }
+}
+
+export component Toolbar inherits Rectangle {
+    in property <bool> maximized;
+    in property <length> corner;
+    callback toggle-sidebar();
+    callback minimize();
+    callback toggle-maximize();
+    callback close-window();
+    callback open-menu(length, length);
+
+    height: Metrics.toolbar-height;
+    background: Theme.toolbar;
+    border-top-left-radius: root.corner;
+    border-top-right-radius: root.corner;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Navigation";
+
+    DragStrip { }
+    HorizontalLayout {
+            padding-left: 6px;
+            spacing: 1px;
+
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.sidebar;
+                tint: Theme.toolbar-ink; hover-fill: Theme.toolbar-hover; pressed-fill: Theme.toolbar-hover;
+                label: "Toggle sidebar (Ctrl+S)";
+                clicked => { root.toggle-sidebar(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.back;
+                width: 37px;
+                tint: Theme.toolbar-ink; hover-fill: Theme.toolbar-hover; pressed-fill: Theme.toolbar-hover;
+                label: "Back (Alt+Left)";
+                enabled: AppState.can-go-back;
+                clicked => { AppState.go-back(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.forward;
+                width: 37px;
+                tint: Theme.toolbar-ink; hover-fill: Theme.toolbar-hover; pressed-fill: Theme.toolbar-hover;
+                label: "Forward (Alt+Right)";
+                enabled: AppState.can-go-forward;
+                clicked => { AppState.go-forward(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                // Servo 0.7 has no way to stop a load, so this stays Reload.
+                icon: Icons.reload;
+                width: 37px;
+                tint: Theme.toolbar-ink; hover-fill: Theme.toolbar-hover; pressed-fill: Theme.toolbar-hover;
+                label: "Reload (Ctrl+R)";
+                enabled: !AppState.new-tab-page && AppState.internal-page == InternalPage.none;
+                clicked => { AppState.reload(); }
+            }
+
+            Rectangle { horizontal-stretch: 1; min-width: 8px; }
+            AddressPill {
+                y: (parent.height - self.height) / 2;
+                max-width: 520px;
+                horizontal-stretch: 4;
+            }
+            Rectangle { horizontal-stretch: 1; min-width: 8px; }
+
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.star;
+                label: AppState.bookmarked ? "Remove bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)";
+                enabled: !AppState.new-tab-page && AppState.internal-page == InternalPage.none;
+                filled: AppState.bookmarked;
+                tint: AppState.bookmarked ? #FFD15C : Theme.toolbar-ink;
+                hover-fill: Theme.toolbar-hover; pressed-fill: Theme.toolbar-hover;
+                clicked => { AppState.toggle-bookmark(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.download;
+                tint: Theme.toolbar-ink; hover-fill: Theme.toolbar-hover; pressed-fill: Theme.toolbar-hover;
+                label: "Downloads (Ctrl+J)";
+                clicked => { AppState.shortcut("downloads"); }
+            }
+            menu-button := IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.more;
+                tint: Theme.toolbar-ink; hover-fill: Theme.toolbar-hover; pressed-fill: Theme.toolbar-hover;
+                filled: true;
+                label: "Menu";
+                clicked => {
+                    root.open-menu(self.absolute-position.x + self.width, self.absolute-position.y + self.height + 4px);
+                }
+            }
+            Rectangle { width: 6px; }
+            CaptionButton {
+                label: "Minimize";
+                icon: Icons.min-window;
+                clicked => { root.minimize(); }
+            }
+            CaptionButton {
+                label: root.maximized ? "Restore" : "Maximize";
+                icon: root.maximized ? Icons.restore-window : Icons.max-window;
+                clicked => { root.toggle-maximize(); }
+            }
+            CaptionButton {
+                label: "Close";
+                icon: Icons.close-window;
+                is-close: true;
+                corner: root.corner;
+                clicked => { root.close-window(); }
+            }
+    }
+
+    // Loading: a thin accent line along the band's lower edge. Static on
+    // purpose: an animated one redraws the window every frame while a page loads.
+    if AppState.loading: Rectangle {
+        y: parent.height - 2px;
+        height: 2px;
+        background: Theme.accent;
+        opacity: 0.85;
+    }
+
+    // Hairline between the band and the page.
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: #0000001F;
+    }
+}

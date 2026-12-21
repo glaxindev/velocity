@@ -1,0 +1,13 @@
+[package]
+name = "velocity-platform-windows"
+description = "Windows integration: data folders, and later credentials, notifications and default-browser registration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_System_Registry", "Win32_Foundation"] }

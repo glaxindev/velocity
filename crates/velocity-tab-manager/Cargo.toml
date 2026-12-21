@@ -1,0 +1,13 @@
+[package]
+name = "velocity-tab-manager"
+description = "Tab collections: open, close, reorder, pin, duplicate and restore closed tabs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+velocity-core.workspace = true
+serde.workspace = true
+url.workspace = true
+uuid.workspace = true

@@ -1,0 +1,426 @@
+import { Theme, Metrics, Icon, Icons, IconButton, SiteIcon, DragStrip } from "theme.slint";
+import { AppState, TabData, SpaceData, InternalPage, SidebarMode } from "state.slint";
+
+/// One tab in the sidebar list: a 40 px row with a 36 px fill (reference metrics).
+component TabRow inherits Rectangle {
+    in property <TabData> tab;
+    in property <int> index;
+    in property <bool> pinned-section;
+    in property <bool> compact;
+    callback menu(string, bool, length, length);
+
+    property <length> pitch: Metrics.tab-height + Metrics.row-gap;
+    property <bool> dragging: false;
+    property <bool> show-close: !root.compact && (touch.has-hover || root.tab.active);
+
+    height: Metrics.tab-height;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.tab.title;
+    accessible-item-selected: root.tab.active;
+    accessible-action-default => { AppState.select-tab(root.tab.id); }
+
+    // Drop indicator: a line above the row a dragged tab would land on.
+    if AppState.drop-index == root.index && AppState.drop-pinned == root.pinned-section: Rectangle {
+        y: -1px;
+        height: 2px;
+        x: 8px;
+        width: parent.width - 16px;
+        border-radius: 1px;
+        background: Theme.accent;
+    }
+
+    fill := Rectangle {
+        y: Metrics.fill-inset;
+        height: parent.height - 2 * Metrics.fill-inset;
+        border-radius: Metrics.tab-corner;
+        background: root.tab.active ? Theme.selected : touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : transparent;
+        drop-shadow-blur: root.tab.active && !Theme.dark ? 3px : 0px;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-color: #00000014;
+        animate background { duration: Theme.fast; }
+
+        HorizontalLayout {
+            padding-left: root.compact ? 0px : 10px;
+            padding-right: 6px;
+            spacing: 10px;
+            alignment: root.compact ? center : stretch;
+
+            SiteIcon {
+                y: (parent.height - self.height) / 2;
+                favicon: root.tab.favicon;
+                has-favicon: root.tab.has-favicon;
+                letter: root.tab.letter;
+                opacity: root.tab.discarded && !root.tab.active ? 0.55 : 1;
+            }
+            if !root.compact: Text {
+                text: root.tab.title;
+                font-size: Metrics.title-size;
+                color: root.tab.discarded && !root.tab.active ? Theme.text-2 : Theme.text;
+                overflow: elide;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if !root.compact && (root.tab.audible || root.tab.muted): IconButton {
+                y: (parent.height - self.height) / 2;
+                width: 22px;
+                height: 22px;
+                icon: root.tab.muted ? Icons.muted : Icons.volume;
+                icon-size: 14px;
+                label: root.tab.muted ? "Unmute tab" : "Mute tab";
+                clicked => { AppState.tab-action(root.tab.id, "toggle-mute"); }
+            }
+            if root.show-close: IconButton {
+                y: (parent.height - self.height) / 2;
+                width: 24px;
+                height: 24px;
+                icon: root.pinned-section ? Icons.close : Icons.close;
+                icon-size: 18px;
+                label: root.pinned-section ? "Reset pinned tab" : "Close tab";
+                clicked => { AppState.close-tab(root.tab.id); }
+            }
+        }
+
+        // Loading: a thin accent line under the title.
+        if root.tab.loading: Rectangle {
+            x: 10px;
+            y: parent.height - 3px;
+            height: 2px;
+            width: (parent.width - 20px) * 0.4;
+            border-radius: 1px;
+            background: Theme.accent.with-alpha(0.8);
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if !root.dragging { AppState.select-tab(root.tab.id); }
+        }
+        moved => {
+            if self.pressed && !root.compact {
+                if !root.dragging && Math.abs(self.mouse-y - self.pressed-y) > 6px {
+                    root.dragging = true;
+                }
+                if root.dragging {
+                    AppState.drop-pinned = root.pinned-section;
+                    AppState.drop-index = Math.max(0, root.index + Math.round((self.mouse-y - self.pressed-y) / root.pitch + (self.mouse-y > self.pressed-y ? 0.5 : 0)));
+                }
+            }
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left && root.dragging {
+                AppState.move-tab(root.tab.id, AppState.drop-index);
+                AppState.drop-index = -1;
+                root.dragging = false;
+            }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.middle {
+                AppState.close-tab(root.tab.id);
+            }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                root.menu(root.tab.id, root.pinned-section, root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+}
+
+/// A favorite: a 47 px tile, four to a row (reference FavoritesLayout).
+component FavoriteTile inherits Rectangle {
+    in property <TabData> tab;
+    callback menu(string, bool, length, length);
+    border-radius: Metrics.tile-corner;
+    background: root.tab.active ? Theme.selected : touch.pressed ? Theme.pressed : touch.has-hover ? Theme.pill-hover : Theme.pill;
+    border-width: root.tab.active ? 1.5px : 0px;
+    border-color: Theme.accent.with-alpha(0.55);
+    animate background { duration: Theme.fast; }
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.tab.title;
+    accessible-action-default => { AppState.select-tab(root.tab.id); }
+    SiteIcon {
+        favicon: root.tab.favicon;
+        has-favicon: root.tab.has-favicon;
+        letter: root.tab.letter;
+        size: 18px;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { AppState.select-tab(root.tab.id); }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                root.menu(root.tab.id, false, root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+}
+
+/// A plain row action such as "New Tab".
+component ActionRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> compact;
+    callback clicked;
+    height: Metrics.tab-height;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        y: Metrics.fill-inset;
+        height: parent.height - 2 * Metrics.fill-inset;
+        border-radius: Metrics.tab-corner;
+        background: touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.fast; }
+        HorizontalLayout {
+            padding-left: root.compact ? 0px : 10px;
+            spacing: 10px;
+            alignment: root.compact ? center : start;
+            Icon { y: (parent.height - self.height) / 2; d: root.icon; tint: Theme.text-2; }
+            if !root.compact: Text {
+                text: root.text;
+                font-size: Metrics.title-size;
+                color: Theme.text-2;
+                vertical-alignment: center;
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// A space in the dock at the bottom of the sidebar.
+component SpaceButton inherits Rectangle {
+    in property <SpaceData> space;
+    callback menu(SpaceData, length, length);
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background: root.space.active ? root.space.accent.with-alpha(0.32) : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.medium; }
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.space.name;
+    accessible-item-selected: root.space.active;
+    accessible-action-default => { AppState.select-space(root.space.id); }
+    if root.space.icon != "": Text {
+        text: root.space.icon; font-family: Theme.symbol-font;
+        font-size: 14px;
+        color: root.space.active ? Theme.text : Theme.text-3;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.space.icon == "": Rectangle {
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: root.space.active ? root.space.accent : Theme.text-3;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { AppState.select-space(root.space.id); }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                root.menu(root.space, root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <bool> compact;
+    callback tab-menu(string, bool, length, length);
+    callback space-menu(SpaceData, length, length);
+    callback new-space();
+
+    // No ground of its own: the window's wash shows through, as in the reference.
+
+    property <length> gap: 8px;
+    property <int> per-row: root.compact ? 1 : 4;
+    property <length> tile-width: (root.width - 2 * 10px - (root.per-row - 1) * root.gap) / root.per-row;
+    property <int> fav-rows: Math.ceil(AppState.favorites.length / root.per-row);
+
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Sidebar";
+
+    VerticalLayout {
+        // Title strip: drags the window, double-click maximises.
+        Rectangle {
+            height: 44px;
+            DragStrip { }
+            HorizontalLayout {
+                padding-left: root.compact ? 0px : 16px;
+                padding-right: 8px;
+                spacing: 6px;
+                alignment: root.compact ? center : stretch;
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    d: Icons.velocity;
+                    tint: Theme.accent.brighter(Theme.dark ? 0.35 : 0);
+                    size: 18px;
+                    stroke: 2.1px;
+                }
+                if !root.compact: Rectangle { horizontal-stretch: 1; }
+                if !root.compact: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.search;
+                    label: "Search tabs (Ctrl+K)";
+                    clicked => { AppState.shortcut("search-tabs"); }
+                }
+            }
+        }
+
+        Flickable {
+            // Take all the height between the title strip and the dock,
+            // whatever the list's own size.
+            vertical-stretch: 1;
+            min-height: 0px;
+            preferred-height: 0px;
+            max-height: 100000px;
+            content-height: list.preferred-height;
+            interactive: true;
+
+            list := VerticalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                padding-bottom: 12px;
+                spacing: 0px;
+
+                // Favorites
+                if AppState.favorites.length > 0: Rectangle {
+                    height: root.fav-rows * Metrics.tile-height + Math.max(0, root.fav-rows - 1) * root.gap + 10px;
+                    for fav[i] in AppState.favorites: FavoriteTile {
+                        tab: fav;
+                        x: Math.mod(i, root.per-row) * (root.tile-width + root.gap);
+                        y: Math.floor(i / root.per-row) * (Metrics.tile-height + root.gap);
+                        width: root.tile-width;
+                        height: Metrics.tile-height;
+                        menu(id, pinned, x, y) => { root.tab-menu(id, pinned, x, y); }
+                    }
+                }
+
+                // Space name
+                if !root.compact: Rectangle {
+                    height: 34px;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        spacing: 8px;
+                        if AppState.space-icon != "": Text {
+                            text: AppState.space-icon; font-family: Theme.symbol-font;
+                            font-size: Metrics.space-name-size;
+                            color: Theme.text-2;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: AppState.space-name;
+                            font-size: Metrics.space-name-size;
+                            font-weight: 600;
+                            color: Theme.text-2;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+
+                // Pinned tabs
+                for tab[i] in AppState.pinned: TabRow {
+                    tab: tab;
+                    index: i;
+                    pinned-section: true;
+                    compact: root.compact;
+                    menu(id, pinned, x, y) => { root.tab-menu(id, pinned, x, y); }
+                }
+
+                // Divider between pinned and today's tabs; hover offers to clear.
+                divider := Rectangle {
+                    height: 22px;
+                    accessible-role: AccessibleRole.none;
+                    Rectangle {
+                        x: 10px;
+                        width: parent.width - 20px - (clear.visible ? clear.width + 8px : 0px);
+                        height: 1px;
+                        background: Theme.separator;
+                    }
+                    clear := Text {
+                        visible: !root.compact && divider-touch.has-hover && AppState.tabs.length > 0;
+                        x: parent.width - self.width - 10px;
+                        text: "Clear";
+                        font-size: 12px;
+                        color: Theme.text-3;
+                        vertical-alignment: center;
+                    }
+                    divider-touch := TouchArea {
+                        mouse-cursor: clear.visible ? pointer : default;
+                        clicked => { if clear.visible { AppState.shortcut("clear-today"); } }
+                    }
+                }
+
+                ActionRow {
+                    icon: Icons.plus;
+                    text: "New Tab";
+                    compact: root.compact;
+                    clicked => { AppState.new-tab(); }
+                }
+
+                for tab[i] in AppState.tabs: TabRow {
+                    tab: tab;
+                    index: i;
+                    pinned-section: false;
+                    compact: root.compact;
+                    menu(id, pinned, x, y) => { root.tab-menu(id, pinned, x, y); }
+                }
+            }
+        }
+
+        // Dock: library, spaces, new space.
+        Rectangle {
+            height: 48px;
+            Rectangle {
+                y: 0;
+                x: 10px;
+                width: parent.width - 20px;
+                height: 1px;
+                background: Theme.separator.with-alpha(0.5);
+            }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 4px;
+                alignment: root.compact ? center : space-between;
+                if !root.compact: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.layers;
+                    label: "Library: history and bookmarks (Ctrl+H)";
+                    active: AppState.internal-page == InternalPage.library;
+                    clicked => { AppState.open-internal(InternalPage.library); }
+                }
+                if !root.compact: HorizontalLayout {
+                    spacing: 2px;
+                    alignment: center;
+                    for space in AppState.spaces: SpaceButton {
+                        y: (parent.height - self.height) / 2;
+                        space: space;
+                        menu(space, x, y) => { root.space-menu(space, x, y); }
+                    }
+                }
+                if root.compact: SpaceButton {
+                    y: (parent.height - self.height) / 2;
+                    space: {
+                        id: "",
+                        name: AppState.space-name,
+                        icon: AppState.space-icon,
+                        accent: Theme.accent,
+                        active: true,
+                    };
+                    TouchArea {
+                        clicked => { AppState.cycle-space(1); }
+                    }
+                }
+                if !root.compact: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.plus;
+                    label: "New workspace";
+                    clicked => { root.new-space(); }
+                }
+            }
+        }
+    }
+}

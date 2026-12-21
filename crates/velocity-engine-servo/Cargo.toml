@@ -1,0 +1,29 @@
+[package]
+name = "velocity-engine-servo"
+description = "Servo implementation of Velocity's engine API, rendering into Slint via zero-copy D3D11->D3D12 textures"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+velocity-engine-api.workspace = true
+velocity-core.workspace = true
+slint.workspace = true
+servo.workspace = true
+surfman.workspace = true
+winit.workspace = true
+euclid.workspace = true
+gleam.workspace = true
+glow.workspace = true
+image.workspace = true
+url.workspace = true
+thiserror.workspace = true
+async-channel = "2"
+tracing.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+surfman = { workspace = true, features = ["sm-angle-default"] }
+servo = { workspace = true, features = ["no-wgl"] }
+windows = { workspace = true, features = ["Win32_Graphics_Dxgi", "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D12", "Win32_Foundation", "Win32_Graphics_Dxgi_Common"] }
+wio.workspace = true

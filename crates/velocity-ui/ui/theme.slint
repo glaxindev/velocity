@@ -1,0 +1,305 @@
+// Velocity design tokens.
+//
+// The colours are the reference's (references/cra: Theme.swift, SpaceTheme.swift,
+// OpaqueThemeLight.swift). Rust works them out from the active workspace's
+// accent (velocity_core::palette) and sets them here; the defaults below are
+// the reference's first space, "Sky", on Light. Geometry follows
+// CraCore/SidebarDensity.swift and PaneToolbarView.swift.
+
+export global Theme {
+    in-out property <bool> dark: false;
+    in-out property <bool> reduce-motion: false;
+    /// The active workspace's accent.
+    in-out property <color> accent: #509BFF;
+
+    // The window's wash: behind the sidebar and around the page card.
+    in-out property <color> ground-top: #E1EAF7;
+    in-out property <color> ground-bottom: #EFF2F7;
+    // The page card (new-tab page, Settings, Library).
+    in-out property <color> card: #FFFFFF;
+
+    // Ink (reference: white at 92 / 60 / 38 % on dark; the theme's inked colour on light)
+    in-out property <color> text: #1A1E22;
+    in-out property <color> text-2: #00000080;
+    in-out property <color> text-3: #00000061;
+
+    // Fills (reference: hover 7 % white / 4.5 % black, selected 13 % white / 74 % white)
+    in-out property <color> hover: #0000000B;
+    in-out property <color> selected: #FFFFFFBD;
+    in-out property <color> separator: #00000017;
+    in-out property <color> pill: #0000000B;
+    in-out property <color> pill-hover: #00000017;
+
+    // The band at the top of the page card (SpaceTheme.toolbarColor) and its ink.
+    in-out property <color> toolbar: #596575;
+    in-out property <color> toolbar-ink: #FFFFFFEB;
+    in-out property <color> toolbar-ink-dim: #FFFFFF61;
+    in-out property <color> toolbar-hover: #FFFFFF1F;
+
+    out property <color> pressed: dark ? #FFFFFF1C : #00000014;
+    out property <color> raised: dark ? card.brighter(0.12) : #FFFFFF;
+    out property <color> overlay-scrim: dark ? #0000008C : #1A1E2240;
+    out property <color> card-border: dark ? #FFFFFF14 : #0000000F;
+    out property <color> field: dark ? #FFFFFF0F : #0000000A;
+    out property <color> focus-ring: accent.with-alpha(0.7);
+    out property <color> danger: #E5484D;
+    out property <color> shadow: dark ? #00000080 : #1A1E222E;
+    // Kept for older callers: the wash stops.
+    out property <color> ground: ground-top;
+
+    // Motion
+    out property <duration> fast: reduce-motion ? 0ms : 120ms;
+    out property <duration> medium: reduce-motion ? 0ms : 200ms;
+    out property <duration> slow: reduce-motion ? 0ms : 320ms;
+
+    // Type
+    out property <string> font: "Segoe UI Variable Text";
+    out property <string> font-display: "Segoe UI Variable Display";
+    // Workspace glyphs: Segoe UI lacks most dingbats.
+    out property <string> symbol-font: "Segoe UI Symbol";
+}
+
+export global Metrics {
+    in-out property <length> tab-height: 40px;
+    out property <length> row-gap: 1px;
+    out property <length> fill-inset: 2px;
+    out property <length> tab-corner: (tab-height - 2 * fill-inset) / 3;
+    out property <length> tile-height: Math.round((47 - (40 - tab-height / 1px) * 11 / 8)) * 1px;
+    out property <length> tile-corner: 12px;
+    in-out property <length> page-margin: 8px;
+    // Reference: Arc's 6 pt card corner (PageMargin.cardRadius at a 10 pt margin).
+    out property <length> card-corner: 8px;
+    // Reference: PaneToolbarView, a 32 pt band with 26 pt buttons.
+    out property <length> toolbar-height: 36px;
+    out property <length> title-size: 14px;
+    out property <length> small-size: 12px;
+    out property <length> space-name-size: 13px;
+    out property <length> compact-width: 64px;
+}
+
+/// A stroked 24×24 line icon.
+export component Icon inherits Rectangle {
+    in property <string> d;
+    in property <color> tint: Theme.text-2;
+    in property <length> size: 20px;
+    in property <length> stroke: 1.6px;
+    in property <bool> filled: false;
+    width: size;
+    height: size;
+    Path {
+        commands: root.d;
+        stroke: root.filled ? transparent : root.tint;
+        stroke-width: root.stroke;
+        fill: root.filled ? root.tint : transparent;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        width: root.size;
+        height: root.size;
+    }
+}
+
+export global Icons {
+    out property <string> back: "M19 12 H5 M11 18 L5 12 L11 6";
+    out property <string> forward: "M5 12 H19 M13 6 L19 12 L13 18";
+    out property <string> reload: "M20 12 A8 8 0 1 1 17.66 6.34 M20 4 V9 H15";
+    out property <string> close: "M17 7 L7 17 M7 7 L17 17";
+    out property <string> sidebar: "M4 6 A2 2 0 0 1 6 4 H18 A2 2 0 0 1 20 6 V18 A2 2 0 0 1 18 20 H6 A2 2 0 0 1 4 18 Z M10 4 V20";
+    out property <string> lock: "M6 11 H18 V20 H6 Z M8.5 11 V8 A3.5 3.5 0 0 1 15.5 8 V11";
+    out property <string> info: "M12 3.5 A8.5 8.5 0 1 1 12 20.5 A8.5 8.5 0 1 1 12 3.5 Z M12 11 V16 M12 7.6 V8";
+    out property <string> star: "M12 3.5 L14.6 8.9 L20.5 9.7 L16.2 13.8 L17.3 19.7 L12 16.9 L6.7 19.7 L7.8 13.8 L3.5 9.7 L9.4 8.9 Z";
+    out property <string> download: "M12 4 V15 M7 10.5 L12 15.5 L17 10.5 M5 20 H19";
+    out property <string> more: "M5 11 H7 V13 H5 Z M11 11 H13 V13 H11 Z M17 11 H19 V13 H17 Z";
+    out property <string> plus: "M12 5 V19 M5 12 H19";
+    out property <string> search: "M10.5 4 A6.5 6.5 0 1 1 10.5 17 A6.5 6.5 0 1 1 10.5 4 Z M15.5 15.5 L20 20";
+    out property <string> globe: "M12 3.5 A8.5 8.5 0 1 1 12 20.5 A8.5 8.5 0 1 1 12 3.5 Z M3.5 12 H20.5 M12 3.5 C9 7 9 17 12 20.5 C15 17 15 7 12 3.5";
+    out property <string> clock: "M12 3.5 A8.5 8.5 0 1 1 12 20.5 A8.5 8.5 0 1 1 12 3.5 Z M12 7.5 V12 L15 14";
+    out property <string> sliders: "M4 7 H13 M17 7 H20 M4 17 H7 M11 17 H20 M15 5 V9 M9 15 V19";
+    out property <string> bookmark: "M7 4 H17 V20 L12 16 L7 20 Z";
+    out property <string> pin: "M9 4 H15 M10 4 V10 L7 14 H17 L14 10 V4 M12 14 V20";
+    out property <string> volume: "M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z M16 9 A4 4 0 0 1 16 15";
+    out property <string> muted: "M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z M16 10 L20 14 M20 10 L16 14";
+    out property <string> copy: "M9 9 H19 V19 H9 Z M5 15 V5 H15";
+    out property <string> trash: "M5 7 H19 M10 11 V16 M14 11 V16 M7 7 L8 19 H16 L17 7 M9.5 7 V4.5 H14.5 V7";
+    out property <string> shield: "M12 3.5 L19 6.5 V12 C19 15.8 16 18.8 12 20.5 C8 18.8 5 15.8 5 12 V6.5 Z";
+    out property <string> split: "M4 5 H20 V19 H4 Z M12 5 V19";
+    out property <string> chevron-right: "M10 6 L16 12 L10 18";
+    out property <string> chevron-down: "M6 10 L12 16 L18 10";
+    out property <string> folder: "M4 7.5 A1.5 1.5 0 0 1 5.5 6 H9.5 L11.5 8 H18.5 A1.5 1.5 0 0 1 20 9.5 V17 A1.5 1.5 0 0 1 18.5 18.5 H5.5 A1.5 1.5 0 0 1 4 17 Z";
+    out property <string> layers: "M12 4 L20 8.5 L12 13 L4 8.5 Z M4 13 L12 17.5 L20 13";
+    out property <string> duplicate: "M8 8 H18 V18 H8 Z M5 15 V5 H15";
+    out property <string> link: "M10 14 L14 10 M8.5 11.5 L6.5 13.5 A3 3 0 0 0 10.5 17.5 L12.5 15.5 M11.5 8.5 L13.5 6.5 A3 3 0 0 1 17.5 10.5 L15.5 12.5";
+    out property <string> edit: "M5 19 H9 L19 9 L15 5 L5 15 Z M13 7 L17 11";
+    out property <string> restore: "M4 12 A8 8 0 1 0 6.34 6.34 M4 4 V9 H9";
+    out property <string> check: "M5 12.5 L10 17 L19 7";
+    out property <string> velocity: "M3.5 5 L12 20 L20.5 5 M8.5 5 L12 11.2 L15.5 5";
+    out property <string> min-window: "M 0.5 5.5 L 9.5 5.5";
+    out property <string> max-window: "M 0.5 0.5 L 9.5 0.5 L 9.5 9.5 L 0.5 9.5 Z";
+    out property <string> restore-window: "M 0.5 3.5 L 6.5 3.5 L 6.5 9.5 L 0.5 9.5 Z M 2.5 3.5 L 2.5 0.5 L 9.5 0.5 L 9.5 7.5 L 6.5 7.5";
+    out property <string> close-window: "M 0.5 0.5 L 9.5 9.5 M 9.5 0.5 L 0.5 9.5";
+}
+
+/// A square icon button with a hover fill, used across the chrome.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> active: false;
+    in property <color> tint: Theme.text-2;
+    in property <color> hover-fill: Theme.hover;
+    in property <color> pressed-fill: Theme.pressed;
+    // Reference: 15–16 pt glyphs in 26 pt buttons with a 7 pt corner.
+    in property <length> icon-size: 22px;
+    in property <bool> filled: false;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked;
+    width: 30px;
+    height: 28px;
+    border-radius: 7px;
+    background: !root.enabled ? transparent : touch.pressed ? root.pressed-fill : (touch.has-hover || root.active) ? root.hover-fill : transparent;
+    animate background { duration: Theme.fast; }
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        d: root.icon;
+        size: root.icon-size;
+        filled: root.filled;
+        tint: root.enabled ? root.tint : root.tint.with-alpha(0.35);
+    }
+}
+
+/// The letter avatar shown where a site has no favicon yet.
+export component LetterMark inherits Rectangle {
+    in property <string> letter;
+    in property <length> size: 16px;
+    in property <color> tint: Theme.accent;
+    width: size;
+    height: size;
+    border-radius: size * 0.28;
+    background: tint.with-alpha(0.22);
+    Text {
+        text: root.letter;
+        color: Theme.dark ? tint.brighter(0.6) : tint.darker(0.35);
+        font-size: root.size * 0.62;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+/// A site's icon: its favicon when known, else its letter.
+export component SiteIcon inherits Rectangle {
+    in property <image> favicon;
+    in property <bool> has-favicon;
+    in property <string> letter;
+    in property <length> size: 16px;
+    width: size;
+    height: size;
+    if root.has-favicon: Image {
+        source: root.favicon;
+        width: root.size;
+        height: root.size;
+        image-rendering: smooth;
+    }
+    if !root.has-favicon: LetterMark {
+        letter: root.letter;
+        size: root.size;
+    }
+}
+
+/// A two-state switch.
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> label;
+    callback toggled(bool);
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: root.checked ? Theme.accent : Theme.separator;
+    animate background { duration: Theme.fast; }
+    accessible-role: AccessibleRole.switch;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    accessible-checkable: true;
+    accessible-action-default => { root.checked = !root.checked; root.toggled(root.checked); }
+    Rectangle {
+        width: 16px;
+        height: 16px;
+        y: 2px;
+        x: root.checked ? root.width - self.width - 2px : 2px;
+        border-radius: 8px;
+        background: white;
+        drop-shadow-blur: 2px;
+        drop-shadow-color: #00000040;
+        animate x { duration: Theme.fast; easing: ease-out; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.checked = !root.checked; root.toggled(root.checked); }
+    }
+}
+
+/// A text button: primary (accent), plain, or danger.
+export component TextButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 32px;
+    min-width: 72px;
+    border-radius: 8px;
+    background: !root.enabled ? Theme.field
+        : root.primary ? (touch.pressed ? Theme.accent.darker(0.2) : touch.has-hover ? Theme.accent.brighter(0.08) : Theme.accent)
+        : root.danger ? (touch.has-hover ? Theme.danger.with-alpha(0.22) : Theme.danger.with-alpha(0.14))
+        : (touch.pressed ? Theme.pressed : touch.has-hover ? Theme.pill-hover : Theme.field);
+    animate background { duration: Theme.fast; }
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.text;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Text {
+            text: root.text;
+            color: !root.enabled ? Theme.text-3 : root.primary ? white : root.danger ? Theme.danger : Theme.text;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// A strip that moves the window when dragged and maximises on double-click.
+/// (A WindowMoveArea swallows the press, so its double-click never arrives.)
+export global WindowChrome {
+    callback start-drag();
+    callback toggle-maximize();
+}
+
+export component DragStrip inherits TouchArea {
+    property <bool> dragging;
+    pointer-event(e) => {
+        if e.kind == PointerEventKind.down { self.dragging = false; }
+    }
+    moved => {
+        if self.pressed && !self.dragging
+            && (Math.abs(self.mouse-x - self.pressed-x) > 3px || Math.abs(self.mouse-y - self.pressed-y) > 3px) {
+            self.dragging = true;
+            WindowChrome.start-drag();
+        }
+    }
+    double-clicked => { WindowChrome.toggle-maximize(); }
+}

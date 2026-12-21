@@ -1,0 +1,33 @@
+[package]
+name = "velocity"
+description = "Velocity desktop browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "velocity"
+path = "src/main.rs"
+
+[features]
+default = ["servo"]
+# Build without the Servo engine (UI-only shell with a placeholder viewport).
+servo = ["dep:velocity-engine-servo"]
+
+[dependencies]
+velocity-core.workspace = true
+velocity-engine-api.workspace = true
+velocity-engine-servo = { workspace = true, optional = true }
+velocity-storage.workspace = true
+velocity-tab-manager.workspace = true
+velocity-workspaces.workspace = true
+velocity-platform-windows.workspace = true
+velocity-ui.workspace = true
+slint.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+winit.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+arboard = { version = "3", default-features = false }
